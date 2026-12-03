@@ -38,4 +38,3 @@ Changing a variable later needs a **Redeploy** to take effect. If long replies g
 ## Edit before launch
 
 - Landing stats: change `data-to` on each `.num` element.
-- Contact: replace `[YOUR EMAIL]`, `[YOUR DOMAIN]`, `[YOUR DOCS LINK]` and `[YOUR QR]`, and set the social links.
