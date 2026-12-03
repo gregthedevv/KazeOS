@@ -1,6 +1,6 @@
-# KazeOS
+# Reina OS
 
-**KazeOS** is an AI coding agent in the browser. Describe what you want; KazeOS (Claude) writes the code, runs it in a sandbox in your browser, reads the console errors and fixes them on its own.
+**Reina OS** is an AI coding agent in the browser. Describe what you want; Reina OS (Claude) writes the code, runs it in a sandbox in your browser, reads the console errors and fixes them on its own.
 
 - `/` — landing page (icy glassmorphism style)
 - `/app/` — the agent workspace: chat on the left, **Preview / Code / Console** on the right (on phones, switch with the Chat / Workspace toggle)
@@ -23,7 +23,7 @@ Not possible in the browser: servers (Express, Next.js API routes), databases, `
 1. Go to [vercel.com/new](https://vercel.com/new), import `gregthedevv/KazeOS`. Framework preset: **Other**. No build command.
 2. Under **Environment Variables** add:
    - `ANTHROPIC_API_KEY` — your key from [console.anthropic.com](https://console.anthropic.com) (required)
-   - `KAZE_ACCESS_CODE` — any password (strongly recommended: without it, anyone who finds `/app` uses your API credits)
+   - `REINA_ACCESS_CODE` — any password (strongly recommended: without it, anyone who finds `/app` uses your API credits)
    - `ANTHROPIC_MODEL` — optional, defaults to `claude-sonnet-5-5`
 3. Deploy, then open `https://<your-domain>/app/`.
 

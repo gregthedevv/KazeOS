@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KazeOS — The Operating System for AI Agents</title>
+<title>Reina OS — The Operating System for AI Agents</title>
 <meta name="description" content="Launch, connect and supervise autonomous agents from one calm workspace.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,6 +27,10 @@ a{color:#1F2A44;text-decoration:none}a:hover{color:#3B4BC4}
 .float{animation:float 7s ease-in-out infinite alternate}.spin{animation:spin 22s linear infinite;transform-origin:center}
 .glass{animation:rise .9s both}
 @supports (animation-timeline:view()){.glass{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 40%}.bar i{animation:fill linear both;animation-timeline:view();animation-range:entry 0% cover 35%}}
+.hero{position:relative;overflow:hidden;border-radius:28px;border:1px solid #fff;background:#EEF3FA;box-shadow:0 18px 50px rgba(110,140,220,.18);aspect-ratio:1643/957;animation:rise .9s both}
+.hero-media{position:absolute;inset:0}.hero-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s ease-out;transform:scale(1.02)}
+.hero-copy{position:relative;width:52%;height:100%;box-sizing:border-box;padding:4.5% 0 4.5% 6%;display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,1.6vw,22px);align-items:flex-start}
+@media (max-width:900px){.hero{aspect-ratio:auto}.hero-media{position:relative;height:clamp(300px,70vw,460px)}.hero-media img{object-position:78% 30%}.hero-copy{width:auto;padding:24px 22px 30px}}
 @keyframes rise{from{opacity:0;translate:0 40px}to{opacity:1;translate:0 0}}@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes drift{to{translate:60px 40px}}@keyframes float{to{translate:0 -16px;rotate:3deg}}@keyframes spin{to{rotate:360deg}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -42,46 +46,22 @@ a{color:#1F2A44;text-decoration:none}a:hover{color:#3B4BC4}
 
 <main style="position: relative; max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
 
-<section class="glass" id="hero" style="padding: clamp(22px, 4vw, 52px); display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
-<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px; align-items: flex-start">
-<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; align-self: stretch; justify-content: space-between">
+<section id="hero" class="hero">
+<div class="hero-media" aria-hidden="true"><img id="heroImg" src="assets/reina-hero.jpg" alt="" width="1643" height="957" fetchpriority="high"></div>
+<div class="hero-copy">
+<div style="display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center">
 <div style="display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; letter-spacing: .2em">
 <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#5B6BE0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10h15a4 4 0 1 0-4-4"/><path d="M3 16h21a4 4 0 1 1-4 4"/><path d="M3 22h9"/></svg>
-KAZEOS</div>
+REINA OS</div>
 <div class="pill" style="display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .14em"><span style="width: 8px; height: 8px; border-radius: 50%; background: #3FC6F0; box-shadow: 0 0 0 4px rgba(111,211,247,.3), 0 0 12px #6FD3F7"></span>NOW IN BETA</div>
 </div>
-<h1 class="chrome" style="position: relative; margin: 12px 0 0; font-weight: 400; font-size: clamp(54px, 10vw, 136px); line-height: 1.02; letter-spacing: .02em">KAZE<br>OS<i class="star" aria-hidden="true" style="position: absolute; top: 4px; right: -34px; width: 20px; height: 20px"></i></h1>
+<h1 class="chrome" style="position: relative; margin: 12px 0 0; font-weight: 400; font-size: clamp(44px, 6.4vw, 104px); line-height: 1.04; letter-spacing: .01em">REINA<br>OS</h1>
 <p style="margin: 0; font-size: clamp(18px, 2vw, 22px); color: #1F2A44; letter-spacing: .02em">The Operating System for AI Agents</p>
 <p style="margin: 0; max-width: 460px; font-size: 16px; line-height: 1.65; color: #4A5878">An AI agent that writes code, runs it in your browser, reads the errors and fixes them. Light as wind, clear as glass.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px">
 <a class="btn" href="/app/" style="background: linear-gradient(90deg, #7B8CFF, #6FD3F7); color: #0E1630; box-shadow: 0 10px 24px rgba(123,140,255,.35); gap: 12px">LAUNCH AGENT<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></a>
 <a class="btn" href="#features" style="background: rgba(255,255,255,.55); border: 1px solid #fff; box-shadow: 0 6px 18px rgba(110,140,220,.15); gap: 12px">EXPLORE FEATURES<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></a>
 </div>
-</div>
-<div class="glass" style="flex: 1 1 320px; min-width: 0; min-height: 440px; box-sizing: border-box; padding: 20px; position: relative; display: flex; justify-content: center; align-items: center; border-radius: 26px; background: linear-gradient(135deg, rgba(255,255,255,.6), rgba(190,212,255,.32) 60%, rgba(255,255,255,.5)); overflow: hidden">
-<div aria-hidden="true" style="position: absolute; top: -40%; left: 55%; width: 90px; height: 180%; rotate: 28deg; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent)"></div>
-<div id="sculpt" style="position: relative; width: 100%; max-width: 480px; transition: transform .35s ease-out">
-<svg class="float" viewBox="0 0 400 400" role="img" aria-label="Translucent glass ribbons flowing like wind" style="width: 100%; display: block; filter: drop-shadow(0 30px 40px rgba(100,130,220,.35))">
-<defs>
-<linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#9FB0FF" stop-opacity=".55"/><stop offset="1" stop-color="#6FD3F7" stop-opacity=".75"/></linearGradient>
-<linearGradient id="g2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9B8FF" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#7B8CFF" stop-opacity=".6"/></linearGradient>
-</defs>
-<ellipse cx="200" cy="210" rx="150" ry="130" fill="#fff" opacity=".45"/>
-<g fill="none" stroke-linecap="round">
-<path d="M40 270C120 110 220 110 250 200S330 310 366 130" stroke="url(#g1)" stroke-width="54"/>
-<path d="M34 176C110 56 262 80 282 172S236 336 362 252" stroke="url(#g2)" stroke-width="34"/>
-<path d="M62 330C160 244 204 326 300 304S378 222 380 198" stroke="url(#g1)" stroke-width="20"/>
-<path d="M40 258C120 100 220 98 252 188S330 296 362 122" stroke="#fff" stroke-width="2.5" opacity=".95"/>
-<path d="M38 168C112 50 260 70 284 162" stroke="#fff" stroke-width="2" opacity=".9"/>
-<path d="M66 324C160 238 204 318 300 296" stroke="#fff" stroke-width="1.5" opacity=".85"/>
-</g>
-</svg>
-</div>
-<svg viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; right: 18px; bottom: 18px; width: 112px; height: 112px; border-radius: 50%; background: rgba(255,255,255,.55); border: 1px solid #fff">
-<defs><path id="ring" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs>
-<g class="spin"><text font-family="Inter,sans-serif" font-size="9.5" font-weight="600" letter-spacing="2.6" fill="#4A5878"><textPath href="#ring">KAZEOS · AGENT OPERATING SYSTEM · </textPath></text></g>
-<path d="M60 44l4 12 12 4-12 4-4 12-4-12-12-4 12-4z" fill="#7B8CFF"/>
-</svg>
 </div>
 </section>
 
@@ -106,7 +86,7 @@ KAZEOS</div>
 <div class="num" data-to="00" data-suffix="%" style="font-size: 40px; font-weight: 500; letter-spacing: -.01em">00%</div>
 <div style="font-size: 13px; color: #4A5878">Uptime</div>
 </div>
-<p style="flex: 1.4 1 220px; margin: 0; font-size: 15px; line-height: 1.6; color: #4A5878; border-left: 1px solid rgba(123,140,255,.25); padding-left: 28px">Agents should feel like wind: you barely notice them, yet everything moves.<br><br><span style="font-size: 13px">— KazeOS</span></p>
+<p style="flex: 1.4 1 220px; margin: 0; font-size: 15px; line-height: 1.6; color: #4A5878; border-left: 1px solid rgba(123,140,255,.25); padding-left: 28px">Agents should feel like wind: you barely notice them, yet everything moves.<br><br><span style="font-size: 13px">— Reina OS</span></p>
 </section>
 
 <section id="features" class="glass" style="padding: clamp(20px, 3vw, 36px); display: flex; flex-direction: column; gap: 24px">
@@ -186,7 +166,7 @@ KAZEOS</div>
 <section id="contact" class="glass" style="padding: clamp(22px, 4vw, 48px); display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
 <div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 18px; align-items: flex-start">
 <h2 style="margin: 0; font-size: clamp(26px, 3vw, 36px); font-weight: 500; line-height: 1.2; letter-spacing: .02em">LET'S BUILD<br>SOMETHING<br>EXTRAORDINARY</h2>
-<p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #4A5878">Building with agents, or want to partner with KazeOS? We are always open to new ideas.</p>
+<p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #4A5878">Building with agents, or want to partner with Reina OS? We are always open to new ideas.</p>
 <a class="btn" href="mailto:[YOUR EMAIL]" style="background: linear-gradient(90deg, #7B8CFF, #6FD3F7); color: #0E1630; box-shadow: 0 10px 24px rgba(123,140,255,.35)">GET IN TOUCH</a>
 </div>
 <div class="glass" style="flex: 1 1 280px; padding: 26px; border-radius: 22px; display: flex; flex-direction: column; gap: 16px; font-size: 14px">
@@ -212,13 +192,13 @@ KAZEOS</div>
 </div>
 <div class="glass" style="flex: 0 1 190px; padding: 22px; border-radius: 22px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: #4A5878">
 <div class="lab">Let's Connect</div>
-<span>Scan to open KazeOS.</span>
+<span>Scan to open Reina OS.</span>
 <div style="width: 124px; height: 124px; align-self: center; border-radius: 14px; border: 1.5px dashed rgba(91,107,224,.6); background: rgba(255,255,255,.6); display: flex; align-items: center; justify-content: center; font-weight: 600; color: #1F2A44">[YOUR QR]</div>
 </div>
 </section>
 
 <footer style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 12px 4px; font-size: 12px; letter-spacing: .12em; color: #4A5878">
-<span>© 2026 KAZEOS. ALL RIGHTS RESERVED.</span>
+<span>© 2026 REINA OS. ALL RIGHTS RESERVED.</span>
 <i class="star" aria-hidden="true"></i>
 <span>MOVING LIKE WIND.</span>
 </footer>
@@ -226,10 +206,10 @@ KAZEOS</div>
 </main>
 </div>
 <script>
-// Hero sculpture follows the cursor
-const hero=document.getElementById('hero'),sculpt=document.getElementById('sculpt');
-hero.addEventListener('mousemove',e=>{const r=hero.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;sculpt.style.transform=`perspective(900px) rotateY(${(x*20).toFixed(1)}deg) rotateX(${(-y*16).toFixed(1)}deg)`});
-hero.addEventListener('mouseleave',()=>sculpt.style.transform='none');
+// Hero image drifts gently with the cursor
+const hero=document.getElementById('hero'),heroImg=document.getElementById('heroImg');
+hero.addEventListener('mousemove',e=>{const r=hero.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;heroImg.style.transform=`scale(1.05) translate(${(-x*14).toFixed(1)}px,${(-y*10).toFixed(1)}px)`});
+hero.addEventListener('mouseleave',()=>heroImg.style.transform='');
 // Stats count up when visible (edit data-to to set the real numbers)
 const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;io.unobserve(en.target);const el=en.target,to=+el.dataset.to,s=el.dataset.suffix,t0=performance.now();
 const step=t=>{const p=Math.min((t-t0)/1400,1);el.textContent=Math.round(to*(1-Math.pow(1-p,3)))+s;if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}),{threshold:.5});

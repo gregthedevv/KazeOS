@@ -1,10 +1,10 @@
-// KazeOS agent endpoint (Vercel serverless function).
+// Reina OS agent endpoint (Vercel serverless function).
 // Streams Claude's reply back to the browser. Code is executed in the browser, not here.
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const MAX_TOKENS = Number(process.env.KAZE_MAX_TOKENS || 16000);
+const MAX_TOKENS = Number(process.env.REINA_MAX_TOKENS || process.env.KAZE_MAX_TOKENS || 16000);
 
-const SYSTEM = `You are KazeOS, an AI coding agent that lives in a web workspace.
+const SYSTEM = `You are Reina OS, an AI coding agent that lives in a web workspace.
 You write code and execute it with the run_code tool. The result appears live in the user's Preview panel, and you receive the console output and errors back so you can fix problems yourself.
 
 Runtimes (all run in the user's browser, in a sandbox):
@@ -65,7 +65,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const access = process.env.KAZE_ACCESS_CODE;
+  const access = process.env.REINA_ACCESS_CODE || process.env.KAZE_ACCESS_CODE;
   if (access && req.headers['x-kaze-code'] !== access) {
     return res.status(401).json({ error: 'access_code' });
   }

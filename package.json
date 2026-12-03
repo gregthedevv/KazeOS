@@ -1,8 +1,8 @@
 {
-  "name": "kazeos",
+  "name": "reina-os",
   "private": true,
   "type": "module",
-  "description": "KazeOS: landing page and in-browser AI coding agent",
+  "description": "Reina OS: landing page and in-browser AI coding agent",
   "engines": {
     "node": ">=18"
   }
