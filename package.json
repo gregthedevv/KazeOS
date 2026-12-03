@@ -1,0 +1,9 @@
+{
+  "name": "kazeos",
+  "private": true,
+  "type": "module",
+  "description": "KazeOS: landing page and in-browser AI coding agent",
+  "engines": {
+    "node": ">=18"
+  }
+}
