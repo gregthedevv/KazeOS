@@ -86,6 +86,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #console{flex:1;min-height:0;overflow:auto;border-radius:16px;background:#0E1630;padding:10px 0;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#E6EEFF}
 #console div{padding:3px 14px;white-space:pre-wrap;word-break:break-word;border-bottom:1px solid rgba(255,255,255,.04)}
 #console .warn{color:#FFD27A}#console .error{color:#FF8A8A}#console .info{color:#8FA3D9}
+#console .term{padding:0;border-bottom:1px solid rgba(255,255,255,.08)}
+#console .term pre{margin:0;padding:4px 14px 8px;white-space:pre-wrap;word-break:break-word;color:#CFE0FF;font:inherit;max-height:none}
 @media (max-width:900px){
   .shell{padding:8px;gap:8px}
   .main{grid-template-columns:minmax(0,1fr)}
@@ -143,6 +145,9 @@ button{font:inherit;color:inherit;cursor:pointer}
         </div>
         <div class="file"><b id="fileName">No file yet</b><span id="fileLang"></span></div>
         <div class="spacer"></div>
+        <a class="btn" id="openTab" href="#" target="_blank" rel="noopener" title="Open the running server in a new tab" aria-label="Open the running server in a new tab" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+        </a>
         <button class="btn" id="dl" title="Download file" aria-label="Download file" disabled>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
         </button>
@@ -158,14 +163,20 @@ button{font:inherit;color:inherit;cursor:pointer}
       </div>
       <div class="view" id="vCode">
         <div class="edbar">
-          <label for="lang" style="font-size:13px;color:#4A5878">Runtime</label>
-          <select id="lang">
-            <option value="react">React (TSX)</option>
-            <option value="html">HTML</option>
-            <option value="javascript">JavaScript / TS module</option>
-            <option value="python">Python (Pyodide)</option>
-          </select>
-          <span style="font-size:12px;color:#4A5878">Edit and press Run. Reina OS sees your edits in your next message.</span>
+          <span id="langWrap" style="display:flex;gap:8px;align-items:center">
+            <label for="lang" style="font-size:13px;color:#4A5878">Runtime</label>
+            <select id="lang">
+              <option value="react">React (TSX)</option>
+              <option value="html">HTML</option>
+              <option value="javascript">JavaScript / TS module</option>
+              <option value="python">Python (Pyodide)</option>
+            </select>
+          </span>
+          <span id="fileWrap" style="display:flex;gap:8px;align-items:center" hidden>
+            <label for="fileSel" style="font-size:13px;color:#4A5878">File</label>
+            <select id="fileSel" style="max-width:240px"></select>
+          </span>
+          <span id="edHint" style="font-size:12px;color:#4A5878">Edit and press Run. Reina OS sees your edits in your next message.</span>
         </div>
         <textarea id="editor" spellcheck="false" aria-label="Code editor"></textarea>
       </div>
@@ -230,8 +241,9 @@ try{
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var STORE = 'reinaos.chat.v1', CODE_KEY = 'reinaos.code';
-  var MAX_STEPS = 10;
+  var STORE = 'reinaos.chat.v1', CODE_KEY = 'reinaos.code', PROJ_KEY = 'reinaos.project';
+  var MAX_STEPS = 16;
+  var WC_URL = 'https://cdn.jsdelivr.net/npm/@webcontainer/api@1/+esm';
   var EXT = { html: 'html', react: 'tsx', javascript: 'js', python: 'py' };
   var LABEL = { html: 'HTML', react: 'React', javascript: 'JavaScript', python: 'Python' };
 
@@ -239,8 +251,12 @@ try{
   var messages = [];
   var toolStatus = {};          // tool_use id -> 'run' | 'ok' | 'bad'
   var busy = false, abortCtl = null;
-  var editor = { language: 'react', title: 'App.tsx', code: '', dirty: false };
+  var editor = { mode: 'single', language: 'react', title: 'App.tsx', code: '', dirty: false, path: '' };
   var runSeq = 0, currentRun = null, errors = 0;
+  // Node.js project (WebContainers)
+  var project = { files: {}, dirty: {}, start: '', previewPath: '/' };
+  var wc = null, wcBooting = null, server = null, bootNote = '';
+  var readyListeners = [];
 
   function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -261,6 +277,13 @@ try{
     });
   }
   function save() { safeSet(STORE, JSON.stringify(messages)); }
+  function loadProject() {
+    try {
+      var p = JSON.parse(safeGet(PROJ_KEY) || 'null');
+      if (p && p.files) project = { files: p.files, dirty: p.dirty || {}, start: p.start || '', previewPath: p.previewPath || '/' };
+    } catch (e) {}
+  }
+  function saveProject() { safeSet(PROJ_KEY, JSON.stringify(project)); }
 
   // ---------- helpers ----------
   function esc(s) {
@@ -289,6 +312,9 @@ try{
     var p = {
       code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
       py: '<path d="M12 3c-4 0-4 2-4 3v2h4v1H6c-2 0-3 2-3 4s1 4 3 4h1v-2c0-2 1-3 3-3h4c2 0 3-1 3-3V6c0-2-2-3-5-3z"/>',
+      file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+      term: '<path d="M4 17l6-5-6-5M12 19h8"/>',
+      server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
     }[name] || '';
     return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   }
@@ -308,39 +334,66 @@ try{
 
   // ---------- rendering ----------
   var EXAMPLES = [
+    ['EXPRESS + DATABASE', 'Build a notes REST API with Express and a PGlite database, plus a page to list and add notes'],
+    ['NEXT.JS', 'Create a small Next.js app with an API route that returns random quotes and a page that shows them'],
     ['REACT', 'Build a todo app in React with Tailwind, with filters and a progress bar'],
-    ['THREE.JS', 'Make a rotating glass cube with Three.js and soft blue lighting'],
     ['PYTHON', 'Plot a sine and cosine wave with matplotlib and print their max values'],
-    ['HTML', 'Create a landing page for a coffee shop with a menu section'],
+    ['THREE.JS', 'Make a rotating glass cube with Three.js and soft blue lighting'],
   ];
+
+  function toolInfo(b, live) {
+    var inp = b.input || {};
+    live = live || {};
+    if (b.name === 'node_write_files') {
+      var paths = (inp.files || []).map(function (f) { return f.path; });
+      if (!paths.length && live.paths) paths = live.paths;
+      var t = paths.length === 1 ? paths[0] : paths.length ? paths.length + ' files · ' + paths.slice(0, 3).join(', ') + (paths.length > 3 ? '…' : '') : 'Writing files';
+      return { icon: 'file', title: t, label: 'Node project', ok: '✓ Saved' };
+    }
+    if (b.name === 'node_run') return { icon: 'term', title: '$ ' + (inp.command || live.command || '…'), label: 'Terminal', ok: '✓ Exit 0' };
+    if (b.name === 'node_start_server') return { icon: 'server', title: inp.command || live.command || 'Starting server', label: 'Server', ok: '✓ Running' };
+    var lang = inp.language || live.lang || '';
+    return { icon: lang === 'python' ? 'py' : 'code', title: inp.title || live.title || 'Writing code', label: LABEL[lang] || '', ok: '✓ Ran successfully' };
+  }
 
   function toolCard(b, live) {
     var input = b.input || {};
+    var info = toolInfo(b, live);
     var st = live ? 'write' : (toolStatus[b.id] || 'ran');
-    var lang = input.language || '';
     var statusHtml = {
       write: '<span class="spin"></span> Writing' + (live && live.chars ? ' · ' + live.chars + ' chars' : '…'),
       run: '<span class="spin"></span> Running…',
-      ok: '<span class="ok">✓ Ran successfully</span>',
-      bad: '<span class="bad">✗ Error, see console</span>',
-      ran: 'Ran',
+      ok: '<span class="ok">' + info.ok + '</span>',
+      bad: '<span class="bad">✗ Failed, see console</span>',
+      ran: 'Done',
     }[st];
     var el = document.createElement('div');
     el.className = 'tool';
     el.innerHTML =
-      '<span class="ic">' + icon(lang === 'python' ? 'py' : 'code') + '</span>' +
-      '<span class="meta"><b>' + esc(input.title || (live && live.title) || 'Writing code') + '</b><small>' +
-      esc(LABEL[lang] || (live && LABEL[live.lang]) || '') + (lang || (live && live.lang) ? ' · ' : '') + statusHtml + '</small></span>';
-    if (!live && input.code) {
+      '<span class="ic">' + icon(info.icon) + '</span>' +
+      '<span class="meta"><b>' + esc(info.title) + '</b><small>' +
+      esc(info.label) + (info.label ? ' · ' : '') + statusHtml + '</small></span>';
+    var action = null;
+    if (!live && b.name === 'run_code' && input.code) {
+      action = function () { setEditor(input, false); runEditor(); };
+    } else if (!live && b.name === 'node_write_files' && input.files && input.files.length) {
+      action = function () {
+        var p = normPathSafe(input.files[0].path);
+        if (p && project.files[p] !== undefined) { openProjectFile(p); setTab('Code'); }
+        else sysMsg('That file is no longer in the project.');
+      };
+    } else if (!live && b.name === 'node_start_server' && input.command) {
+      action = function () {
+        if (server && server.url && server.command === input.command) showServerPreview(server.url, input.path || project.previewPath);
+        else startServer(input.command, input.path).catch(function (e) { logLine('error', e.message || String(e)); });
+      };
+    }
+    if (action) {
       var btn = document.createElement('button');
       btn.className = 'btn';
       btn.type = 'button';
       btn.textContent = 'Open';
-      btn.addEventListener('click', function () {
-        setEditor(input, false);
-        runEditor();
-        if (isMobile()) setView('ws');
-      });
+      btn.addEventListener('click', function () { action(); if (isMobile()) setView('ws'); });
       el.appendChild(btn);
     }
     return el;
@@ -358,8 +411,11 @@ try{
       } else if (b.type === 'tool_use') {
         var live = null;
         if (b._json !== undefined) {
-          var t = /"title"\s*:\s*"([^"]*)"/.exec(b._json), l = /"language"\s*:\s*"([^"]*)"/.exec(b._json);
-          live = { chars: b._json.length, title: t && t[1], lang: l && l[1] };
+          var j = b._json;
+          var t = /"title"\s*:\s*"([^"]*)"/.exec(j), l = /"language"\s*:\s*"([^"]*)"/.exec(j), c = /"command"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(j);
+          var paths = [], re = /"path"\s*:\s*"([^"]*)"/g, mm;
+          while ((mm = re.exec(j))) paths.push(mm[1]);
+          live = { chars: j.length, title: t && t[1], lang: l && l[1], command: c && c[1].replace(/\\"/g, '"'), paths: paths };
         }
         el.appendChild(toolCard(b, live));
       }
@@ -373,7 +429,7 @@ try{
   function renderEmpty() {
     var box = document.createElement('div');
     box.className = 'empty';
-    box.innerHTML = '<h1>REINA OS</h1><p>Your AI coding agent. Describe what to build; Reina OS writes the code, runs it in your browser, reads the errors and fixes them.</p>';
+    box.innerHTML = '<h1>REINA OS</h1><p>Your AI coding agent. Describe what to build: frontends, Python, or full Node.js apps with Express, Next.js and a database. Reina OS writes the code, runs it in your browser, reads the errors and fixes them.</p>';
     var chips = document.createElement('div');
     chips.className = 'chips';
     EXAMPLES.forEach(function (ex) {
@@ -432,7 +488,16 @@ try{
   });
 
   // ---------- editor ----------
+  function setMode(mode) {
+    editor.mode = mode;
+    $('langWrap').hidden = mode !== 'single';
+    $('fileWrap').hidden = mode !== 'project';
+    $('edHint').textContent = mode === 'project'
+      ? 'Edits are saved into the running project. Run restarts the server. Reina OS sees your edits in your next message.'
+      : 'Edit and press Run. Reina OS sees your edits in your next message.';
+  }
   function setEditor(input, dirty) {
+    setMode('single');
     editor.language = EXT[input.language] ? input.language : 'react';
     editor.title = input.title || ('main.' + EXT[editor.language]);
     editor.code = input.code || '';
@@ -443,11 +508,51 @@ try{
     $('fileLang').textContent = LABEL[editor.language];
     $('runBtn').disabled = !editor.code.trim();
     $('dl').disabled = !editor.code.trim();
+    saveEditorState();
   }
+  function saveEditorState() {
+    safeSet(CODE_KEY, JSON.stringify(editor.mode === 'project' ? { mode: 'project', path: editor.path } : editor));
+  }
+  function refreshFileSel() {
+    var sel = $('fileSel');
+    var paths = Object.keys(project.files).sort();
+    sel.innerHTML = '';
+    paths.forEach(function (p) {
+      var o = document.createElement('option');
+      o.value = p; o.textContent = p + (project.dirty[p] ? ' •' : '');
+      sel.appendChild(o);
+    });
+    sel.value = editor.path;
+  }
+  function openProjectFile(path) {
+    if (project.files[path] === undefined) return;
+    setMode('project');
+    editor.path = path;
+    $('editor').value = project.files[path];
+    $('fileName').textContent = path;
+    $('fileLang').textContent = 'Node project';
+    refreshFileSel();
+    $('runBtn').disabled = !project.start;
+    $('dl').disabled = false;
+    saveEditorState();
+  }
+  $('fileSel').addEventListener('change', function () { openProjectFile(this.value); });
+  var writeTimer = null;
   $('editor').addEventListener('input', function () {
+    if (editor.mode === 'project') {
+      var p = editor.path, v = this.value;
+      project.files[p] = v; project.dirty[p] = true;
+      saveProject();
+      clearTimeout(writeTimer);
+      writeTimer = setTimeout(function () {
+        if (wc) writeFileDeep(wc, p, v).catch(function (e) { logLine('error', 'Could not save ' + p + ': ' + e.message); });
+        refreshFileSel();
+      }, 400);
+      return;
+    }
     editor.code = this.value; editor.dirty = true;
     $('runBtn').disabled = !editor.code.trim(); $('dl').disabled = !editor.code.trim();
-    safeSet(CODE_KEY, JSON.stringify(editor));
+    saveEditorState();
   });
   $('editor').addEventListener('keydown', function (e) {
     if (e.key === 'Tab') {
@@ -464,15 +569,23 @@ try{
     $('fileName').textContent = editor.title; $('fileLang').textContent = LABEL[editor.language];
   });
   function runEditor() {
+    if (editor.mode === 'project') {
+      if (!project.start) return;
+      startServer(project.start, project.previewPath).catch(function (e) { logLine('error', e.message || String(e)); });
+      return;
+    }
     if (!editor.code.trim()) return;
     setTab('Preview');
     runCode({ language: editor.language, code: editor.code, title: editor.title });
   }
   $('runBtn').addEventListener('click', runEditor);
   $('dl').addEventListener('click', function () {
+    var isProj = editor.mode === 'project';
+    var body = isProj ? (project.files[editor.path] || '') : editor.code;
+    var name = isProj ? editor.path.split('/').pop() : editor.title;
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([editor.code], { type: 'text/plain' }));
-    a.download = editor.title.replace(/[^\w.\- ]/g, '_') || 'main.' + EXT[editor.language];
+    a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain' }));
+    a.download = name.replace(/[^\w.\- ]/g, '_') || 'main.' + EXT[editor.language];
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
@@ -532,6 +645,7 @@ try{
       var host = $('preview');
       Array.prototype.slice.call(host.querySelectorAll('iframe')).forEach(function (f) { f.remove(); });
       $('pempty').style.display = 'none';
+      $('openTab').hidden = true;
       host.insertBefore(frame, $('runbar'));
       $('runbar').classList.add('on');
       $('runText').textContent = lang === 'python' ? 'Running Python…' : 'Running ' + (input.title || '') + '…';
@@ -568,6 +682,269 @@ try{
     var logs = r.logs.map(function (l) { return '[' + l.level + '] ' + l.text; }).join('\n');
     if (logs.length > 8000) logs = '…(earlier output truncated)\n' + logs.slice(-8000);
     return head + '\n\nConsole output:\n' + (logs || '(no console output)');
+  }
+
+  // ---------- Node.js runtime (WebContainers) ----------
+  var NOT_ISOLATED = 'The Node.js runtime is not available in this browser. It needs Chrome, Edge or Firefox with cross-origin isolation (Safari and iPhone are not supported yet), and the page must be served with the COOP/COEP headers from vercel.json. Tell the user, and offer a browser-only version with run_code instead.';
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function tail(s, n) { return s.length > n ? '…(earlier output truncated)\n' + s.slice(-n) : s; }
+  function normPath(p) {
+    p = String(p || '').replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/^\/+/, '').replace(/\/+$/, '');
+    if (!p || p.split('/').some(function (seg) { return seg === '..' || seg === ''; })) throw new Error('Invalid path: ' + p);
+    return p;
+  }
+  function normPathSafe(p) { try { return normPath(p); } catch (e) { return ''; } }
+  function cleanTerm(s) {
+    s = String(s)
+      .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
+      .replace(/\x1b\[[0-?]*[ -\/]*[@-~]/g, '')
+      .replace(/\x1b[()][A-Z0-9]/g, '')
+      .replace(/\x1b[=>78]/g, '')
+      .replace(/[⠀-⣿]/g, '')
+      .replace(/\r\n/g, '\n');
+    return s.split('\n').map(function (l) { var i = l.lastIndexOf('\r'); return i >= 0 ? l.slice(i + 1) : l; })
+      .join('\n').replace(/\n{3,}/g, '\n\n');
+  }
+  function takeNote() { var n = bootNote; bootNote = ''; return n ? n + '\n\n' : ''; }
+  function showRunbar(text) { $('runText').textContent = text; $('runbar').classList.add('on'); }
+  function hideRunbar() { $('runbar').classList.remove('on'); }
+
+  async function writeFileDeep(inst, path, content) {
+    var dir = path.split('/').slice(0, -1).join('/');
+    if (dir) await inst.fs.mkdir(dir, { recursive: true });
+    await inst.fs.writeFile(path, content);
+  }
+
+  async function bootWC() {
+    if (wc) return wc;
+    if (!wcBooting) wcBooting = (async function () {
+      if (!window.crossOriginIsolated) throw new Error(NOT_ISOLATED);
+      logLine('info', '⚙ Starting the Node.js runtime (WebContainers)…');
+      showRunbar('Starting Node.js…');
+      var mod = await import(WC_URL);
+      var inst = await mod.WebContainer.boot({ coep: 'credentialless', workdirName: 'reina' });
+      inst.on('server-ready', function (port, url) {
+        readyListeners.slice().forEach(function (fn) { fn(port, url); });
+      });
+      inst.on('error', function (e) { logLine('error', 'WebContainer: ' + ((e && e.message) || e)); });
+      var paths = Object.keys(project.files);
+      for (var i = 0; i < paths.length; i++) await writeFileDeep(inst, paths[i], project.files[paths[i]]);
+      if (paths.length) {
+        bootNote = 'Note: the Node.js runtime was just started. ' + paths.length + ' project file(s) were restored from the previous session, but node_modules and any database data are empty, so run npm install before starting the server.';
+        logLine('info', 'Restored ' + paths.length + ' project file(s).');
+      }
+      wc = inst;
+      hideRunbar();
+      logLine('info', '✓ Node.js runtime ready');
+      return inst;
+    })();
+    try { return await wcBooting; } catch (e) { wcBooting = null; hideRunbar(); throw e; }
+  }
+
+  function termBlock(title) {
+    var wrap = document.createElement('div');
+    wrap.className = 'term';
+    var h = document.createElement('div');
+    h.className = 'info';
+    h.textContent = title;
+    var pre = document.createElement('pre');
+    wrap.appendChild(h); wrap.appendChild(pre);
+    $('console').appendChild(wrap);
+    return pre;
+  }
+  function attachOutput(proc, pre) {
+    var st = { raw: '' }, pending = false;
+    proc.output.pipeTo(new WritableStream({
+      write: function (d) {
+        st.raw += d;
+        if (st.raw.length > 400000) st.raw = st.raw.slice(-300000);
+        if (!pending) {
+          pending = true;
+          requestAnimationFrame(function () {
+            pending = false;
+            pre.textContent = cleanTerm(st.raw).slice(-60000);
+            $('console').scrollTop = $('console').scrollHeight;
+          });
+        }
+      },
+    })).catch(function () {});
+    return st;
+  }
+
+  async function nodeWriteFiles(input) {
+    var files = Array.isArray(input.files) ? input.files : [];
+    var del = Array.isArray(input.delete) ? input.delete : [];
+    if (!files.length && !del.length) return { ok: false, text: 'No files were given.' };
+    var inst = await bootWC();
+    var written = [], last = '';
+    for (var i = 0; i < files.length; i++) {
+      var p = normPath(files[i].path);
+      var c = typeof files[i].content === 'string' ? files[i].content : '';
+      await writeFileDeep(inst, p, c);
+      project.files[p] = c; delete project.dirty[p];
+      written.push(p + ' (' + c.length + ' chars)');
+      last = p;
+    }
+    var removed = [];
+    for (var k = 0; k < del.length; k++) {
+      var d = normPath(del[k]);
+      try { await inst.fs.rm(d, { recursive: true, force: true }); } catch (e) {}
+      Object.keys(project.files).forEach(function (f) {
+        if (f === d || f.indexOf(d + '/') === 0) { delete project.files[f]; delete project.dirty[f]; }
+      });
+      removed.push(d);
+    }
+    saveProject();
+    if (last) openProjectFile(last); else refreshFileSel();
+    logLine('info', '✎ Wrote ' + written.length + ' file(s)' + (removed.length ? ', deleted ' + removed.length : ''));
+    return {
+      ok: true,
+      text: takeNote() + 'Wrote ' + written.length + ' file(s):\n' + written.join('\n') +
+        (removed.length ? '\nDeleted: ' + removed.join(', ') : '') +
+        (server ? '\nA server is running (' + server.command + '). Restart it with node_start_server unless it reloads by itself.' : ''),
+    };
+  }
+
+  async function nodeRun(command) {
+    var inst = await bootWC();
+    var pre = termBlock('$ ' + command);
+    showRunbar('$ ' + command);
+    var proc = await inst.spawn('jsh', ['-c', command], { env: { npm_config_yes: 'true' } });
+    var st = attachOutput(proc, pre);
+    var timedOut = false;
+    var code = await Promise.race([
+      proc.exit,
+      sleep(240000).then(function () { timedOut = true; return null; }),
+    ]);
+    if (timedOut) { try { proc.kill(); } catch (e) {} }
+    await sleep(200);
+    hideRunbar();
+    var out = cleanTerm(st.raw).trim();
+    pre.textContent = out.slice(-60000);
+    var ok = code === 0;
+    logLine(ok ? 'info' : 'error', (ok ? '✓ ' : '✗ ') + command + (timedOut ? ' · timed out after 240s' : ' · exit code ' + code));
+    return {
+      ok: ok,
+      text: takeNote() + '$ ' + command + '\nExit code: ' + (timedOut ? 'timeout (killed after 240s)' : code) + '\n\nOutput:\n' + (tail(out, 8000) || '(no output)'),
+    };
+  }
+
+  function stopServer() {
+    if (server) { try { server.proc.kill(); } catch (e) {} server = null; }
+  }
+
+  function showServerPreview(url, path) {
+    if (currentRun) currentRun.finish(false, 'Replaced by the Node.js server preview.');
+    var host = $('preview');
+    Array.prototype.slice.call(host.querySelectorAll('iframe')).forEach(function (f) { f.remove(); });
+    $('pempty').style.display = 'none';
+    var f = document.createElement('iframe');
+    f.title = 'Reina OS server preview';
+    f.setAttribute('allow', 'cross-origin-isolated; clipboard-write; fullscreen');
+    var p = path ? (path.charAt(0) === '/' ? path : '/' + path) : '/';
+    f.src = url.replace(/\/$/, '') + p;
+    host.insertBefore(f, $('runbar'));
+    $('openTab').href = f.src;
+    $('openTab').hidden = false;
+    if (editor.mode !== 'project') {
+      var paths = Object.keys(project.files).sort();
+      var pick = project.files[editor.path] !== undefined ? editor.path
+        : ['server.js', 'index.js', 'app.js', 'package.json'].filter(function (x) { return project.files[x] !== undefined; })[0] || paths[0];
+      if (pick) openProjectFile(pick);
+    }
+    setTab('Preview');
+  }
+
+  async function startServer(command, path) {
+    var inst = await bootWC();
+    stopServer();
+    project.start = command;
+    project.previewPath = path || '/';
+    saveProject();
+    if (editor.mode === 'project') $('runBtn').disabled = false;
+    var pre = termBlock('▶ ' + command + '   (server)');
+    showRunbar('Starting server: ' + command);
+    var proc = await inst.spawn('jsh', ['-c', command], { env: { npm_config_yes: 'true' } });
+    var st = attachOutput(proc, pre);
+    var srv = { proc: proc, command: command, url: null, port: null };
+    server = srv;
+    var result = await new Promise(function (resolve) {
+      var timer = setTimeout(function () { done('timeout'); }, 150000);
+      function onReady(port, url) { done('ready', port, url); }
+      readyListeners.push(onReady);
+      proc.exit.then(function (code) { done('exit', code); });
+      function done(kind, a, b) {
+        clearTimeout(timer);
+        var i = readyListeners.indexOf(onReady);
+        if (i >= 0) readyListeners.splice(i, 1);
+        resolve({ kind: kind, a: a, b: b });
+      }
+    });
+    hideRunbar();
+    if (result.kind === 'ready') {
+      srv.port = result.a; srv.url = result.b;
+      if (server === srv) showServerPreview(srv.url, project.previewPath);
+      await sleep(1500);
+      logLine('info', '✓ Server ready on port ' + srv.port);
+      return {
+        ok: true,
+        text: takeNote() + 'Server is running on port ' + srv.port + ' (command: ' + command + '). The Preview panel shows ' + project.previewPath +
+          '. Test API routes with node_run, e.g. node -e "fetch(\'http://localhost:' + srv.port + '/\').then(r=>r.text()).then(console.log)".\n\nStartup output:\n' +
+          (tail(cleanTerm(st.raw).trim(), 6000) || '(no output)'),
+      };
+    }
+    var out = cleanTerm(st.raw).trim();
+    if (result.kind === 'exit') {
+      if (server === srv) server = null;
+      logLine('error', '✗ Server process exited with code ' + result.a);
+      return { ok: false, text: takeNote() + 'The server process exited with code ' + result.a + ' before it listened on a port.\n\nOutput:\n' + (tail(out, 8000) || '(no output)') };
+    }
+    logLine('error', '✗ The server did not open a port within 150s');
+    return { ok: false, text: takeNote() + 'No port was opened within 150 seconds; the process is still running. Output so far:\n' + (tail(out, 8000) || '(no output)') };
+  }
+
+  async function resetProject() {
+    stopServer();
+    project = { files: {}, dirty: {}, start: '', previewPath: '/' };
+    saveProject();
+    if (wc) {
+      try {
+        var entries = await wc.fs.readdir('.');
+        for (var i = 0; i < entries.length; i++) await wc.fs.rm(entries[i], { recursive: true, force: true });
+      } catch (e) {}
+    }
+  }
+
+  async function runTool(u) {
+    var inp = u.input || {};
+    if (u._broken) {
+      return { text: 'The tool input was empty or cut off (probably the reply length limit). Send smaller pieces, for example fewer or shorter files per call, and try again.', isErr: true };
+    }
+    try {
+      if (u.name === 'run_code') {
+        if (typeof inp.code !== 'string' || !inp.code.trim()) return { text: 'The code was empty.', isErr: true };
+        setEditor(inp, false);
+        setTab('Preview');
+        var r = await runCode(inp);
+        return { text: toolResultText(r), isErr: !r.ok };
+      }
+      var res;
+      if (u.name === 'node_write_files') res = await nodeWriteFiles(inp);
+      else if (u.name === 'node_run') {
+        if (!inp.command) return { text: 'No command was given.', isErr: true };
+        setTab('Console');
+        res = await nodeRun(String(inp.command));
+      } else if (u.name === 'node_start_server') {
+        if (!inp.command) return { text: 'No command was given.', isErr: true };
+        res = await startServer(String(inp.command), inp.path);
+      } else return { text: 'Unknown tool: ' + u.name, isErr: true };
+      return { text: res.text, isErr: !res.ok };
+    } catch (e) {
+      hideRunbar();
+      var msg = (e && e.message) || String(e);
+      logLine('error', msg);
+      return { text: 'Tool error: ' + msg, isErr: true };
+    }
   }
 
   // ---------- API ----------
@@ -700,20 +1077,11 @@ try{
 
         var results = [];
         for (var k = 0; k < uses.length; k++) {
-          var u = uses[k], text, isErr;
-          if (u.name !== 'run_code') { text = 'Unknown tool: ' + u.name; isErr = true; }
-          else if (u._broken || !u.input || typeof u.input.code !== 'string' || !u.input.code.trim()) {
-            text = 'The tool input was empty or cut off (probably the reply length limit). Write shorter code, for example by simplifying or splitting the work, and run it again.';
-            isErr = true;
-          } else {
-            setEditor(u.input, false);
-            safeSet(CODE_KEY, JSON.stringify(editor));
-            setTab('Preview');
-            var r = await runCode(u.input);
-            text = toolResultText(r); isErr = !r.ok;
-          }
-          toolStatus[u.id] = isErr ? 'bad' : 'ok';
-          results.push({ type: 'tool_result', tool_use_id: u.id, content: text, is_error: isErr });
+          var u = uses[k];
+          var tr = await runTool(u);
+          toolStatus[u.id] = tr.isErr ? 'bad' : 'ok';
+          results.push({ type: 'tool_result', tool_use_id: u.id, content: tr.text, is_error: tr.isErr });
+          renderAll();
         }
         messages.push({ role: 'user', content: results });
         save();
@@ -737,13 +1105,23 @@ try{
     $('input').value = '';
     autosize();
     var content = [{ type: 'text', text: text }];
-    if (editor.dirty && editor.code.trim()) {
+    if (editor.mode === 'single' && editor.dirty && editor.code.trim()) {
       content.push({
         type: 'text',
         text: '<editor_context>\nThe user edited the code by hand. Runtime: ' + editor.language + '. File: ' + editor.title +
           '. Current code:\n' + editor.code + '\n</editor_context>',
       });
       editor.dirty = false;
+      saveEditorState();
+    }
+    var dirtyPaths = Object.keys(project.dirty).filter(function (p) { return project.files[p] !== undefined; });
+    if (dirtyPaths.length) {
+      var ctx = '<editor_context>\nThe user edited these Node.js project files by hand (already saved in the project):\n';
+      dirtyPaths.forEach(function (p) { ctx += '\n--- ' + p + ' ---\n' + project.files[p].slice(0, 20000) + '\n'; });
+      content.push({ type: 'text', text: ctx + '</editor_context>' });
+      project.dirty = {};
+      saveProject();
+      refreshFileSel();
     }
     var last = messages[messages.length - 1];
     if (last && last.role === 'user') last.content = arr(last.content).concat(content);
@@ -770,6 +1148,8 @@ try{
     if (busy && abortCtl) abortCtl.abort();
     messages = []; toolStatus = {};
     safeDel(STORE);
+    resetProject();
+    if (editor.mode === 'project') setEditor({ language: 'react', title: 'App.tsx', code: '' }, false);
     renderAll();
     setView('chat');
     $('input').focus();
@@ -780,10 +1160,13 @@ try{
   $('tCode').addEventListener('click', function () { setTab('Code'); });
   $('tConsole').addEventListener('click', function () { setTab('Console'); });
 
+  var savedCode = null;
+  try { savedCode = JSON.parse(safeGet(CODE_KEY) || 'null'); } catch (e) {}
+  loadProject();
   load();
   try {
-    var savedCode = JSON.parse(safeGet(CODE_KEY) || 'null');
-    if (savedCode && savedCode.code) setEditor(savedCode, savedCode.dirty);
+    if (savedCode && savedCode.mode === 'project' && project.files[savedCode.path] !== undefined) openProjectFile(savedCode.path);
+    else if (savedCode && savedCode.code) setEditor(savedCode, savedCode.dirty);
   } catch (e) {}
   renderAll();
 })();

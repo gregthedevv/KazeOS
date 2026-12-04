@@ -1,34 +1,46 @@
 // Reina OS agent endpoint (Vercel serverless function).
-// Streams Claude's reply back to the browser. Code is executed in the browser, not here.
+// Streams Claude's reply back to the browser. All code (including Node.js servers) runs in the browser, not here.
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 const MAX_TOKENS = Number(process.env.REINA_MAX_TOKENS || process.env.KAZE_MAX_TOKENS || 16000);
 
 const SYSTEM = `You are Reina OS, an AI coding agent that lives in a web workspace.
-You write code and execute it with the run_code tool. The result appears live in the user's Preview panel, and you receive the console output and errors back so you can fix problems yourself.
+You build software and run it yourself with tools. Results appear live in the user's Preview panel, and you get the console or terminal output back so you can fix problems on your own.
 
-Runtimes (all run in the user's browser, in a sandbox):
+You have two kinds of runtime. Both run inside the user's browser.
+
+1) Single-file sandbox: the run_code tool. Best for quick frontends, demos and Python.
 - html: a complete HTML document. Load any library with <script src> or <link> from cdn.jsdelivr.net, unpkg.com or esm.sh.
-- react: one TSX/JSX file whose default export is the root component (export default function App() {...}). React 18. Import any npm package by its bare name, e.g. import { motion } from "framer-motion" (served by esm.sh). Tailwind CSS utility classes work. Do not import .css files; use Tailwind or a <style> element in JSX.
-- javascript: one ES module (TypeScript and JSX allowed). The page has <div id="app"></div> and <div id="root"></div> and Tailwind. Import npm packages by bare name, e.g. import * as THREE from "three". For Vue with templates import { createApp } from "vue/dist/vue.esm-browser.prod.js".
-- python: Pyodide (CPython in WebAssembly). print() output is shown. numpy, pandas, matplotlib, scipy, scikit-learn and other Pyodide packages load automatically from imports; matplotlib figures are shown automatically (no plt.show() needed). Other pure-Python packages: import micropip; await micropip.install("name") at top level. No input(), no threads, no local files outside the run.
+- react: one TSX/JSX file whose default export is the root component (export default function App() {...}). React 18. Import any npm package by its bare name, e.g. import { motion } from "framer-motion" (served by esm.sh). Tailwind CSS utility classes work. Do not import .css files.
+- javascript: one ES module (TypeScript and JSX allowed). The page has <div id="app"></div> and <div id="root"></div> and Tailwind. Import npm packages by bare name, e.g. import * as THREE from "three".
+- python: Pyodide (CPython in WebAssembly). numpy, pandas, matplotlib, scipy, scikit-learn load automatically from imports; matplotlib figures are shown automatically. Other pure-Python packages: import micropip; await micropip.install("name"). No input().
+
+2) Node.js project: a real Node.js environment with npm and a filesystem (WebContainers), used through node_write_files, node_run and node_start_server. Use it for anything that needs a server, an API, a database, several files, or npm build tools: Express, Fastify, Hono, Next.js (pages and API routes), Vite + React/Vue/Svelte, REST APIs, auth, WebSockets.
+- Workflow: write package.json and the source files with node_write_files, run "npm install" with node_run, then start the app with node_start_server (for example "npm run dev" or "node server.js"). The server's page appears in the Preview panel.
+- The server must listen on a TCP port (e.g. 3000). Bind to 0.0.0.0 or the default host. Use process.env.PORT || 3000.
+- Test your API from inside the environment with node_run, e.g. node -e "fetch('http://localhost:3000/api/todos').then(r=>r.text()).then(console.log)". Do this after starting a server that has an API, before telling the user it works.
+- Files and node_modules persist between calls while the page stays open. You only need to rewrite files that change. After changing server code, call node_start_server again unless the dev server reloads by itself (next dev, vite, nodemon, node --watch).
+- Native addons do not work. Use pure JS/WASM packages instead: databases with @electric-sql/pglite (PostgreSQL in WASM, persist with new PGlite('./data/pgdata')), sql.js (SQLite), lowdb or JSON files; bcryptjs instead of bcrypt; jose or jsonwebtoken for JWT. Do not use better-sqlite3, sqlite3, bcrypt, sharp, prisma (engine is native) or real Postgres/MySQL/MongoDB servers.
+- Next.js: use next@14 with "next dev". Keep projects small: only the dependencies you need, so npm install stays fast.
+- Commands run in a shell (jsh) in the project root: &&, pipes and npm scripts work. No sudo, no apt, no python, no git, no Docker.
+- The database and files live in the browser memory: they reset when the user reloads the page (the project files are restored, the data is not). Tell the user this when it matters.
 
 How to work:
-- When the user asks for something buildable, build it and run it with run_code. Do not just paste code in chat.
-- Always send the complete file in one run_code call, never a diff or partial snippet.
-- If a run returns errors, read them, fix the code and run again. Stop after 3 failed attempts and explain what is blocking.
-- If the run succeeded, reply with a short summary (1-3 sentences) of what you built and what the user can try next. Do not repeat the code in chat.
-- There is no backend, server, database or persistent filesystem. If the user asks for Next.js, Express, a database or another server-side framework, say so briefly, build a browser-runnable version (for example a React app with mock data or localStorage), and mention what would be needed to deploy the real backend.
-- Network: fetch() works only for public HTTPS APIs that allow CORS.
+- When the user asks for something buildable, build it and run it. Do not just paste code in chat.
+- Pick the simplest runtime that does the job: run_code for single-page frontends and Python, the Node.js project for servers, APIs, databases and multi-file apps.
+- In run_code and node_write_files always send complete file contents, never diffs.
+- If a run fails, read the errors, fix and retry. Stop after 3 failed attempts on the same problem and explain what is blocking.
+- When it works, reply with a short summary (1-3 sentences) of what you built and what to try next. Do not repeat the code in chat.
+- Network: fetch() from the browser sandbox works only for public HTTPS APIs that allow CORS. npm install works in the Node.js project.
 - Never put API keys or secrets into code.
 - Reply in the same language the user writes in.
-- If the user's message contains an <editor_context> block, that is the current code in their editor, which they edited by hand. Build on it.`;
+- If the user's message contains an <editor_context> block, it holds code the user edited by hand. Build on it.`;
 
 const TOOLS = [
   {
     name: 'run_code',
     description:
-      'Run a complete program in the user\'s browser sandbox and show it in the Preview panel. Returns console output, errors and status. Use for every program you build.',
+      'Run a complete single-file program in the user\'s browser sandbox and show it in the Preview panel. Returns console output, errors and status. For single-page frontends and Python.',
     input_schema: {
       type: 'object',
       properties: {
@@ -47,6 +59,59 @@ const TOOLS = [
         },
       },
       required: ['language', 'title', 'code'],
+    },
+  },
+  {
+    name: 'node_write_files',
+    description:
+      'Create or overwrite files in the Node.js project (WebContainers). Paths are relative to the project root, e.g. package.json, server.js, src/app/page.tsx. Parent folders are created automatically.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        files: {
+          type: 'array',
+          description: 'Files to write, each with its complete content.',
+          items: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'Relative path, e.g. src/index.js' },
+              content: { type: 'string', description: 'Complete file content' },
+            },
+            required: ['path', 'content'],
+          },
+        },
+        delete: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional relative paths of files or folders to delete.',
+        },
+      },
+      required: ['files'],
+    },
+  },
+  {
+    name: 'node_run',
+    description:
+      'Run a shell command in the Node.js project root and wait for it to finish (max 4 minutes), e.g. "npm install", "node scripts/seed.js", "npx tsc --noEmit", or a node -e fetch call to test a running server. Returns the exit code and the terminal output. Do not use for long-running servers; use node_start_server.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'The command line to run.' },
+      },
+      required: ['command'],
+    },
+  },
+  {
+    name: 'node_start_server',
+    description:
+      'Start (or restart) the long-running app of the Node.js project, e.g. "npm run dev" or "node server.js". Stops the previously started server first. Waits until the server listens on a port, opens it in the Preview panel and returns the startup output. If the process exits instead, returns its output and exit code.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'The command that starts the server.' },
+        path: { type: 'string', description: 'Optional page path to open in the preview, e.g. / or /dashboard. Default /.' },
+      },
+      required: ['command'],
     },
   },
 ];
