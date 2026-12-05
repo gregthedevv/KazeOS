@@ -1,8 +1,8 @@
 {
-  "name": "reina-os",
+  "name": "reina-agent",
   "private": true,
   "type": "module",
-  "description": "Reina OS: landing page and in-browser AI coding agent",
+  "description": "Reina Agent: landing page and in-browser AI coding agent",
   "engines": {
     "node": ">=18"
   }

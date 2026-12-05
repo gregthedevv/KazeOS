@@ -1,10 +1,10 @@
-// Reina OS agent endpoint (Vercel serverless function).
+// Reina Agent endpoint (Vercel serverless function).
 // Streams Claude's reply back to the browser. All code (including Node.js servers) runs in the browser, not here.
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 const MAX_TOKENS = Number(process.env.REINA_MAX_TOKENS || process.env.KAZE_MAX_TOKENS || 16000);
 
-const SYSTEM = `You are Reina OS, an AI coding agent that lives in a web workspace.
+const SYSTEM = `You are Reina (Reina Agent), an AI coding agent that lives in a web workspace.
 You build software and run it yourself with tools. Results appear live in the user's Preview panel, and you get the console or terminal output back so you can fix problems on your own.
 
 You have two kinds of runtime. Both run inside the user's browser.

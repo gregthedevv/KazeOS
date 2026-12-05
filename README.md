@@ -1,6 +1,6 @@
-# Reina OS
+# Reina Agent
 
-**Reina OS** is an AI coding agent in the browser. Describe what you want; Reina OS (Claude) writes the code, runs it in your browser (including Node.js servers, APIs and databases), reads the errors and fixes them on its own.
+**Reina Agent** is an AI coding agent in the browser. Describe what you want; Reina Agent (Claude) writes the code, runs it in your browser (including Node.js servers, APIs and databases), reads the errors and fixes them on its own.
 
 - `/` — landing page (icy glassmorphism style)
 - `/app/` — the agent workspace: chat on the left, **Preview / Code / Console** on the right (on phones, switch with the Chat / Workspace toggle)
